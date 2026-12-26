@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Nuestro Planeta Rojo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      height: 100vh;
+      overflow: hidden;
+      /* Espacio oscuro y limpio */
+      background: radial-gradient(circle at 50% 50%, #140204 0%, #070102 48%, #000000 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #ffe5ec;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+    }
+
+    body:active {
+      cursor: grabbing;
+    }
+
+    /* Pantalla inicial completamente en negro */
+    #introInicio {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #000000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 24px;
+      text-align: center;
+      cursor: default;
+    }
+
+    #introInicio.oculto {
+      display: none;
+    }
+
+    /* Canvas del efecto de vidrio roto */
+    #vidrioCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 101;
+      pointer-events: none;
+      display: none;
+    }
+
+    #introTexto {
+      font-size: clamp(1.8rem, 5.5vw, 3.2rem);
+      font-weight: 600;
+      color: #fff0f3;
+      text-shadow: 0 0 18px rgba(255, 0, 43, 0.7);
+      letter-spacing: 0.03em;
+    }
+
+    #btnTocar {
+      padding: 12px 36px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #ff1744, #a4133c);
+      border: 1px solid rgba(255, 143, 163, 0.5);
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 23, 68, 0.65);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    #btnTocar:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 32px rgba(255, 77, 109, 0.95);
+    }
+
+    #btnTocar:active {
+      transform: scale(0.95);
+    }
+
+    canvas#escena {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Frase que aparece al entrar a la galaxia */
+    #fraseDentro {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      z-index: 8;
+      font-size: clamp(2rem, 6vw, 4.2rem);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fff0f3;
+      text-shadow: 0 0 22px rgba(255, 0, 43, 0.95), 0 0 48px rgba(255, 23, 68, 0.7);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      text-align: center;
+      width: 90%;
+    }
+
+    #fraseDentro.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Controles inferiores */
+    .ui {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      width: 92%;
+      text-align: center;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: rgba(255, 200, 210, 0.9);
+      text-shadow: 0 0 12px rgba(255, 23, 68, 0.85);
+      background: rgba(20, 0, 6, 0.75);
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 77, 109, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    button {
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #ff1744, #a4133c);
+      border: 1px solid rgba(255, 143, 163, 0.45);
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 23, 68, 0.55);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 28px rgba(255, 77, 109, 0.95);
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body>
+  <!-- Pantalla inicial -->
+  <div id="introInicio">
+    <div id="introTexto">Todo lo que me gusta de ti</div>
+    <button id="btnTocar">Tocar</button>
+  </div>
+
+  <!-- Canvas para el efecto de vidrio roto -->
+  <canvas id="vidrioCanvas"></canvas>
+
+  <canvas id="escena"></canvas>
+  <div id="fraseDentro">SABES VOLAR ACASO????</div>
+
+  <!-- Controles de la vista orbital -->
+  <div class="ui">
+    <div class="hint">Arrastra 360° • Rueda para entrar a la galaxia • WASD / Flechas: movimiento libre • Toca: destellos y corazones</div>
+    <div class="controls">
+      <button id="toggleAuto">Pausar giro</button>
+      <button id="toggleInside">Entrar a la galaxia</button>
+      <button id="resetView">Vista superior</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('escena');
+    const ctx = canvas.getContext('2d');
+    const vidrioCanvas = document.getElementById('vidrioCanvas');
+    const vCtx = vidrioCanvas.getContext('2d');
+    const fraseDentro = document.getElementById('fraseDentro');
+    const introInicio = document.getElementById('introInicio');
+    const btnTocar = document.getElementById('btnTocar');
+
+    let iniciado = false;
+
+    let w, h, cx, cy, dpr;
+    function resize() {
+      // Máxima nitidez 4K / Retina según la pantalla
+      dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      vidrioCanvas.width = Math.round(w * dpr);
+      vidrioCanvas.height = Math.round(h * dpr);
+      vidrioCanvas.style.width = w + 'px';
+      vidrioCanvas.style.height = h + 'px';
+      vCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cx = w / 2;
+      cy = h / 2;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Efecto de vidrio que se rompe desde el botón hacia toda la pantalla
+    function efectoVidrioRoto(origenX, origenY) {
+      vidrioCanvas.style.display = 'block';
+      const fragmentos = [];
+      const anillos = 5;
+      const sectores = 18;
+      const maxRadio = Math.hypot(w, h) * 1.1;
+
+      const puntos = [];
+      for (let r = 0; r <= anillos; r++) {
+        const fila = [];
+        const radioBase = r === 0 ? 0 : (Math.pow(r / anillos, 1.35) * maxRadio);
+        for (let s = 0; s < sectores; s++) {
+          const angBase = (s / sectores) * Math.PI * 2;
+          const jitterAng = r === 0 ? 0 : (Math.random() - 0.5) * 0.22;
+          const jitterRad = r === 0 ? 0 : (Math.random() - 0.5) * (maxRadio * 0.08);
+          const ang = angBase + jitterAng;
+          const rad = Math.max(0, radioBase + jitterRad);
+          fila.push({
+            x: origenX + Math.cos(ang) * rad,
+            y: origenY + Math.sin(ang) * rad
+          });
+        }
+        puntos.push(fila);
+      }
+
+      for (let r = 0; r < anillos; r++) {
+        for (let s = 0; s < sectores; s++) {
+          const sNext = (s + 1) % sectores;
+          const p1 = puntos[r][s];
+          const p2 = puntos[r][sNext];
+          const p3 = puntos[r + 1][sNext];
+          const p4 = puntos[r + 1][s];
+
+          const poly = r === 0 ? [p1, p3, p4] : [p1, p2, p3, p4];
+          const centX = poly.reduce((a, b) => a + b.x, 0) / poly.length;
+          const centY = poly.reduce((a, b) => a + b.y, 0) / poly.length;
+          const angSalida = Math.atan2(centY - origenY, centX - origenX);
+          const distFactor = Math.hypot(centX - origenX, centY - origenY) / maxRadio;
+          const velocidad = 6 + (1 - distFactor) * 14 + Math.random() * 8;
+
+          fragmentos.push({
+            puntos: poly.map(p => ({ x: p.x - centX, y: p.y - centY })),
+            x: centX,
+            y: centY,
+            vx: Math.cos(angSalida) * velocidad + (Math.random() - 0.5) * 4,
+            vy: Math.sin(angSalida) * velocidad + (Math.random() - 0.5) * 4,
+            rot: 0,
+            vRot: (Math.random() - 0.5) * 0.14,
+            gravedad: 0.35 + Math.random() * 0.25,
+            alpha: 1,
+            escala: 1
+          });
+        }
+      }
+
+      let frame = 0;
+      function animarVidrio() {
+        vCtx.clearRect(0, 0, w, h);
+        frame++;
+
+        let quedan = false;
+        for (const f of fragmentos) {
+          f.x += f.vx;
+          f.y += f.vy;
+          f.vy += f.gravedad;
+          f.rot += f.vRot;
+          f.alpha -= 0.016;
+          f.escala -= 0.004;
+
+          if (f.alpha <= 0 || f.escala <= 0) continue;
+          quedan = true;
+
+          vCtx.save();
+          vCtx.translate(f.x, f.y);
+          vCtx.rotate(f.rot);
+          vCtx.scale(f.escala, f.escala);
+          vCtx.globalAlpha = Math.max(0, f.alpha);
+
+          vCtx.beginPath();
+          f.puntos.forEach((p, idx) => {
+            if (idx === 0) vCtx.moveTo(p.x, p.y);
+            else vCtx.lineTo(p.x, p.y);
+          });
+          vCtx.closePath();
+
+          vCtx.fillStyle = '#000000';
+          vCtx.fill();
+
+          // Borde brillante tipo cristal roto
+          vCtx.strokeStyle = `rgba(255, 220, 230, ${Math.min(1, f.alpha * 1.1)})`;
+          vCtx.lineWidth = 1.6;
+          vCtx.stroke();
+
+          vCtx.restore();
+        }
+
+        // Destello breve de grieta al inicio
+        if (frame < 10) {
+          vCtx.save();
+          vCtx.globalAlpha = (1 - frame / 10) * 0.55;
+          vCtx.fillStyle = '#fff0f3';
+          vCtx.fillRect(0, 0, w, h);
+          vCtx.restore();
+        }
+
+        if (quedan) {
+          requestAnimationFrame(animarVidrio);
+        } else {
+          vidrioCanvas.style.display = 'none';
+        }
+      }
+
+      animarVidrio();
+    }
+
+    // Más palabras y variedad sobre todo lo que te gusta de ella
+    const textos = [
+      "Me gusta tu pelo",
+      "Me gusta tu sonrisa",
+      "Me gusta tu carisma",
+      "No tienes defectos",
+      "Me gustan tus cejas",
+      "Me gusta tu mirada",
+      "Me gusta cómo te ríes",
+      "Me gusta tu voz",
+      "Me gusta tu forma de ser",
+      "Me gusta tu estilo",
+      "Me gusta tu energía",
+      "Me gusta tu sentido del humor",
+      "Me gusta cómo piensas",
+      "Me gusta tu vibra",
+      "Me gusta tu personalidad",
+      "Me gusta tu creatividad",
+      "Me gusta tu inteligencia",
+      "Me gusta tu dulzura",
+      "Me gusta tu seguridad",
+      "Me gusta tu naturalidad",
+      "Me gusta tu espontaneidad",
+      "Me gusta todo de ti",
+      "Me gusta tu forma de hablar",
+      "Me gusta tu paciencia",
+      "Me gusta tu autenticidad",
+      "Me gusta lo única que eres",
+      "Me gusta tu alegría",
+      "Me gusta cómo iluminas todo"
+    ];
+
+    // Estado de la cámara
+    const VISTA_SUPERIOR_X = -1.0;
+    let rotX = VISTA_SUPERIOR_X;
+    let rotY = 0;
+    let velX = 0;
+    let velY = 0.003;
+    let autoRotate = true;
+    let zoom = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let tiempo = 0;
+
+    // Control de teclado para movimiento libre (WASD / Flechas)
+    const teclas = {};
+    window.addEventListener('keydown', e => teclas[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', e => teclas[e.key.toLowerCase()] = false);
+
+    // Control de arrastre 360° + destellos y corazones al tocar la pantalla
+    let isDragging = false;
+    let seMovio = false;
+    let startX = 0, startY = 0;
+    let lastX = 0, lastY = 0;
+
+    const destellosToque = [];
+    const corazonesToque = [];
+
+    function crearDestellosToque(x, y) {
+      const colores = ['#ffffff', '#ffb3c1', '#ff2a55', '#ff002b'];
+      // Destellos de estrella
+      for (let i = 0; i < 16; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const vel = Math.random() * 4.5 + 1.5;
+        destellosToque.push({
+          x, y,
+          vx: Math.cos(ang) * vel,
+          vy: Math.sin(ang) * vel,
+          size: Math.random() * 7 + 5,
+          color: colores[Math.floor(Math.random() * colores.length)],
+          vida: 1
+        });
+      }
+      // Corazones que salen junto con los destellos
+      for (let i = 0; i < 12; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const vel = Math.random() * 3.5 + 1.0;
+        corazonesToque.push({
+          x, y,
+          vx: Math.cos(ang) * vel,
+          vy: Math.sin(ang) * vel - 0.8,
+          size: Math.random() * 8 + 6,
+          color: colores[Math.floor(Math.random() * colores.length)],
+          vida: 1
+        });
+      }
+    }
+
+    function startDrag(x, y) {
+      if (!iniciado) return;
+      isDragging = true;
+      seMovio = false;
+      startX = lastX = x;
+      startY = lastY = y;
+      velX = 0;
+      velY = 0;
+    }
+
+    function moveDrag(x, y) {
+      if (!isDragging || !iniciado) return;
+      if (Math.hypot(x - startX, y - startY) > 6) seMovio = true;
+      const dx = x - lastX;
+      const dy = y - lastY;
+      rotY += dx * 0.006;
+      rotX += dy * 0.006;
+      velY = dx * 0.006;
+      velX = dy * 0.006;
+      lastX = x;
+      lastY = y;
+    }
+
+    function endDrag(x, y) {
+      if (isDragging && !seMovio && x !== undefined && iniciado) {
+        crearDestellosToque(x, y);
+      }
+      isDragging = false;
+    }
+
+    canvas.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+    window.addEventListener('mouseup', e => endDrag(e.clientX, e.clientY));
+
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener('touchend', e => {
+      if (e.changedTouches.length > 0) {
+        endDrag(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      } else {
+        endDrag();
+      }
+    });
+
+    // Zoom con la rueda del ratón
+    window.addEventListener('wheel', e => {
+      if (!iniciado) return;
+      zoom += e.deltaY * -0.0014;
+      zoom = Math.min(Math.max(zoom, 0.55), 3.6);
+      actualizarTextoBotonGalaxia();
+    }, { passive: true });
+
+    // Botones de control
+    const toggleBtn = document.getElementById('toggleAuto');
+    toggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      autoRotate = !autoRotate;
+      toggleBtn.textContent = autoRotate ? 'Pausar giro' : 'Reanudar giro';
+    });
+
+    const insideBtn = document.getElementById('toggleInside');
+    function actualizarTextoBotonGalaxia() {
+      const dentro = zoom > 2.15;
+      insideBtn.textContent = dentro ? 'Salir de la galaxia' : 'Entrar a la galaxia';
+      fraseDentro.classList.toggle('visible', dentro);
+    }
+    insideBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      zoom = zoom > 2.15 ? 1 : 2.9;
+      offsetX = 0;
+      offsetY = 0;
+      actualizarTextoBotonGalaxia();
+    });
+
+    document.getElementById('resetView').addEventListener('click', (e) => {
+      e.stopPropagation();
+      rotX = VISTA_SUPERIOR_X;
+      rotY = 0;
+      velX = 0;
+      velY = 0.003;
+      zoom = 1;
+      offsetX = 0;
+      offsetY = 0;
+      actualizarTextoBotonGalaxia();
+    });
+
+    // Función para dibujar destellos de estrella de 4 puntas
+    function dibujarDestelloEstrella(x, y, size, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.moveTo(0, -size);
+        ctx.quadraticCurveTo(size * 0.14, -size * 0.14, size, 0);
+        ctx.quadraticCurveTo(size * 0.14, size * 0.14, 0, size);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Función para dibujar corazones
+    function dibujarCorazon(x, y, size, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size / 10, size / 10);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(0, 3);
+      ctx.bezierCurveTo(-5, -2, -10, 2, 0, 10);
+      ctx.bezierCurveTo(10, 2, 5, -2, 0, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Función para dibujar rayitos de energía en la esfera
+    function dibujarRayitosEsfera(pcx, pcy, radio, zoom, factorGalaxia) {
+      if (factorGalaxia >= 0.92) return;
+      const rBase = radio * 0.52 * zoom;
+      const opacidad = 1 - factorGalaxia;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = opacidad;
+
+      for (let i = 0; i < 5; i++) {
+        if (Math.random() > 0.65) continue;
+        const angInicio = Math.random() * Math.PI * 2;
+        const rInicio = rBase * (0.96 + Math.random() * 0.14);
+        const pasos = 4 + Math.floor(Math.random() * 3);
+
+        ctx.beginPath();
+        let rx = pcx + Math.cos(angInicio) * rInicio;
+        let ry = pcy + Math.sin(angInicio) * rInicio;
+        ctx.moveTo(rx, ry);
+
+        let angActual = angInicio;
+        let rActual = rInicio;
+        for (let p = 0; p < pasos; p++) {
+          angActual += (Math.random() - 0.5) * 0.35 + (i % 2 === 0 ? 0.18 : -0.18);
+          rActual += (Math.random() - 0.2) * (18 * zoom);
+          rx = pcx + Math.cos(angActual) * rActual;
+          ry = pcy + Math.sin(angActual) * rActual;
+          ctx.lineTo(rx, ry);
+        }
+
+        ctx.strokeStyle = 'rgba(255, 25, 65, 0.78)';
+        ctx.lineWidth = 3.2 * zoom;
+        ctx.shadowColor = '#ff002b';
+        ctx.shadowBlur = 16;
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 242, 245, 0.95)';
+        ctx.lineWidth = 1.2 * zoom;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Estrellas finas + estrellas con efecto destello
+    const estrellas = [];
+    for (let i = 0; i < 240; i++) {
+      estrellas.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.4 + 0.25,
+        alpha: Math.random() * 0.7 + 0.15,
+        vel: Math.random() * 0.014 + 0.003,
+        esDestello: Math.random() > 0.87,
+        color: Math.random() > 0.82 ? '#ffb3c1' : '#fff5f7'
+      });
+    }
+
+    // Bolitas / partículas en TODA la esfera
+    const bolitasEsfera = [];
+    const coloresBolitas = ['#ff1744', '#ff2a55', '#ff4d6d', '#ffb3c1', '#fff0f3'];
+    for (let i = 0; i < 520; i++) {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / 520);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const dist = 0.52 + (Math.random() - 0.5) * 0.06;
+      bolitasEsfera.push({
+        x: Math.sin(phi) * Math.cos(theta) * dist,
+        y: Math.cos(phi) * dist,
+        z: Math.sin(phi) * Math.sin(theta) * dist,
+        size: Math.random() * 2.2 + 0.8,
+        color: coloresBolitas[Math.floor(Math.random() * coloresBolitas.length)],
+        esDestello: Math.random() > 0.92
+      });
+    }
+
+    // Bolitas / partículas orbitales ALREDEDOR de la esfera
+    const bolitasOrbita = [];
+    for (let i = 0; i < 380; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const dist = 0.85 + Math.random() * 0.65;
+      bolitasOrbita.push({
+        x: Math.cos(a) * dist,
+        y: (Math.random() - 0.5) * 0.45,
+        z: Math.sin(a) * dist,
+        size: Math.random() * 2.6 + 0.9,
+        color: coloresBolitas[Math.floor(Math.random() * coloresBolitas.length)],
+        esDestello: Math.random() > 0.88
+      });
+    }
+
+    // Humo espacial MÁS DENSO Y MÁS ESPARCIDO cubriendo toda la esfera y expandiéndose hacia afuera
+    const humoEspacial = [];
+    for (let i = 0; i < 150; i++) {
+      humoEspacial.push({
+        angulo: Math.random() * Math.PI * 2,
+        vel: (0.0018 + Math.random() * 0.0038) * (Math.random() > 0.5 ? 1 : -1),
+        dist: 0.05 + Math.random() * 2.1,
+        radioNube: 72 + Math.random() * 115,
+        alphaBase: 0.095 + Math.random() * 0.11,
+        fase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Más estrellas fugaces y de colores vibrantes
+    const fugaces = [];
+    const coloresFugaces = [
+      '255, 45, 90',   // Rojo/Rosa neón
+      '0, 229, 255',   // Cian brillante
+      '189, 100, 255', // Morado eléctrico
+      '255, 215, 64',  // Dorado estelar
+      '255, 105, 180', // Rosa vibrante
+      '64, 255, 165'   // Verde menta / turquesa
+    ];
+    function lanzarEstrellaFugaz() {
+      const desdeIzq = Math.random() > 0.4;
+      const startX = desdeIzq ? Math.random() * w * 0.45 : w * (0.55 + Math.random() * 0.45);
+      const startY = Math.random() * h * 0.42;
+      const colorRGB = coloresFugaces[Math.floor(Math.random() * coloresFugaces.length)];
+      fugaces.push({
+        x: startX,
+        y: startY,
+        vx: (Math.random() * 7 + 10) * (desdeIzq ? 1 : -1),
+        vy: Math.random() * 4 + 3,
+        largoCola: 14 + Math.random() * 8,
+        vida: 1,
+        colorRGB,
+        colorHex: `rgb(${colorRGB})`
+      });
+    }
+
+    // Galaxia interior 3D (al hacer zoom)
+    const galaxiaInterna = [];
+    for (let i = 0; i < 360; i++) {
+      const ang = (i / 360) * Math.PI * 10;
+      const rad = Math.pow(Math.random(), 0.7) * 1.45;
+      galaxiaInterna.push({
+        x: Math.cos(ang + Math.random() * 0.4) * rad,
+        y: (Math.random() - 0.5) * 0.35,
+        z: Math.sin(ang + Math.random() * 0.4) * rad,
+        size: Math.random() * 2 + 0.6,
+        color: i % 4 === 0 ? '#ffffff' : (i % 3 === 0 ? '#ffb3c1' : (i % 2 === 0 ? '#ff2a55' : '#ff002b'))
+      });
+    }
+
+    // Distribución 3D uniforme de TODOS los textos alrededor
+    const totalTextos = textos.length;
+    const orbitasTexto = textos.map((texto, i) => {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / totalTextos);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const distancia = 1.45 + (i % 3) * 0.34;
+      return {
+        texto,
+        x: Math.sin(phi) * Math.cos(theta) * distancia,
+        y: Math.cos(phi) * distancia,
+        z: Math.sin(phi) * Math.sin(theta) * distancia
+      };
+    });
+
+    function rotar3D(x, y, z) {
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const x1 = x * cosY - z * sinY;
+      const z1 = z * cosY + x * sinY;
+
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = z1 * cosX + y * sinX;
+
+      return { x: x1, y: y2, z: z2 };
+    }
+
+    function proyectar(p, radio) {
+      const fov = 760;
+      const scale = fov / (fov + p.z * radio + 260);
+      return {
+        x: cx + offsetX + p.x * radio * scale * zoom,
+        y: cy + offsetY + p.y * radio * scale * zoom,
+        scale: scale * zoom,
+        z: p.z
+      };
+    }
+
+    // Agujero negro diagonal rojo en máxima calidad / efecto 4K
+    function dibujarAgujeroNegroDiagonalRojo(pcx, pcy, radio, zoom, factorGalaxia) {
+      const rCore = radio * 0.52 * zoom;
+      const alphaEnv = 1 - factorGalaxia;
+
+      ctx.save();
+      ctx.globalAlpha = alphaEnv;
+      ctx.translate(pcx, pcy);
+      ctx.rotate(1.18);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // 1. Resplandor suave exterior rojo (lente gravitacional)
+      const haloExt = ctx.createRadialGradient(0, 0, rCore * 0.85, 0, 0, rCore * 2.75);
+      haloExt.addColorStop(0, 'rgba(255, 235, 240, 0.92)');
+      haloExt.addColorStop(0.2, 'rgba(255, 15, 55, 0.72)');
+      haloExt.addColorStop(0.48, 'rgba(150, 0, 28, 0.25)');
+      haloExt.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = haloExt;
+      ctx.beginPath();
+      ctx.arc(0, 0, rCore * 2.75, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Anillo superior de luz doblada
+      for (let i = 0; i < 16; i++) {
+        const exp = i * 0.044;
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          -rCore * 0.04,
+          rCore * (1.02 + exp),
+          rCore * (1.18 + exp * 1.12),
+          0,
+          Math.PI,
+          Math.PI * 2
+        );
+        const a = Math.max(0.05, 0.8 - i * 0.048);
+        ctx.strokeStyle = i < 4
+          ? `rgba(255, 240, 245, ${a})`
+          : `rgba(255, 20, 55, ${a * 0.82})`;
+        ctx.lineWidth = (i < 4 ? 3.6 : 2.2) * zoom;
+        ctx.shadowColor = '#ff002b';
+        ctx.shadowBlur = 18;
+        ctx.stroke();
+      }
+
+      // 3. Anillo inferior de luz doblada
+      for (let i = 0; i < 13; i++) {
+        const exp = i * 0.046;
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          rCore * 0.04,
+          rCore * (1.0 + exp),
+          rCore * (1.12 + exp * 1.05),
+          0,
+          0,
+          Math.PI
+        );
+        const a = Math.max(0.05, 0.68 - i * 0.048);
+        ctx.strokeStyle = i < 3
+          ? `rgba(255, 225, 235, ${a})`
+          : `rgba(255, 15, 50, ${a * 0.78})`;
+        ctx.lineWidth = (i < 3 ? 3.2 : 2) * zoom;
+        ctx.shadowColor = '#ff002b';
+        ctx.shadowBlur = 15;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4. Núcleo central completamente negro (horizonte de sucesos)
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(0, 0, rCore, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 5. Anillo de fotones ultrafino y brillante pegado al círculo negro (efecto 4K)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255, 245, 248, 1)';
+      ctx.lineWidth = 2 * zoom;
+      ctx.shadowColor = '#ff002b';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(0, 0, rCore, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 6. Disco de acreción diagonal brillante cruzando por delante
+      for (let i = 0; i < 18; i++) {
+        const offset = (i - 8.5) * 1.9 * zoom;
+        const pulso = Math.sin(tiempo * 0.9 + i * 0.7) * 0.07;
+        const largo = rCore * (2.62 + pulso - Math.abs(i - 8.5) * 0.06);
+        const alto = rCore * (0.12 + Math.abs(i - 8.5) * 0.02);
+        const esCentro = Math.abs(i - 8.5) < 2.6;
+        const a = esCentro ? 0.92 : Math.max(0.1, 0.65 - Math.abs(i - 8.5) * 0.06);
+
+        ctx.beginPath();
+        ctx.ellipse(0, offset, largo, alto, 0, 0, Math.PI);
+        ctx.strokeStyle = esCentro
+          ? `rgba(255, 242, 246, ${a})`
+          : `rgba(255, 22, 58, ${a})`;
+        ctx.lineWidth = (esCentro ? 3.5 : 2.1) * zoom;
+        ctx.shadowColor = '#ff002b';
+        ctx.shadowBlur = 16;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function dibujar() {
+      tiempo += 0.02;
+
+      const velMov = 4.5;
+      if (teclas['w'] || teclas['arrowup']) offsetY += velMov;
+      if (teclas['s'] || teclas['arrowdown']) offsetY -= velMov;
+      if (teclas['a'] || teclas['arrowleft']) offsetX += velMov;
+      if (teclas['d'] || teclas['arrowright']) offsetX -= velMov;
+
+      const factorGalaxia = Math.max(0, Math.min(1, (zoom - 1.95) / 0.85));
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Estrellas del espacio (finas + efectos destello)
+      for (const s of estrellas) {
+        s.alpha += s.vel;
+        if (s.alpha > 0.9 || s.alpha < 0.1) s.vel *= -1;
+        if (s.esDestello) {
+          dibujarDestelloEstrella(s.x, s.y, s.r * 5.2, s.color, s.alpha);
+        } else {
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = s.alpha;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // 1b. Estrellas fugaces de colores brillantes
+      for (let i = fugaces.length - 1; i >= 0; i--) {
+        const f = fugaces[i];
+        f.x += f.vx;
+        f.y += f.vy;
+        f.vida -= 0.011;
+        if (f.vida <= 0 || f.x < -120 || f.x > w + 120 || f.y > h + 120) {
+          fugaces.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const tx = f.x - f.vx * f.largoCola;
+        const ty = f.y - f.vy * f.largoCola;
+
+        const gradOuter = ctx.createLinearGradient(f.x, f.y, tx, ty);
+        gradOuter.addColorStop(0, `rgba(${f.colorRGB}, ${f.vida * 0.9})`);
+        gradOuter.addColorStop(0.4, `rgba(${f.colorRGB}, ${f.vida * 0.35})`);
+        gradOuter.addColorStop(1, `rgba(${f.colorRGB}, 0)`);
+        ctx.strokeStyle = gradOuter;
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        const gradInner = ctx.createLinearGradient(f.x, f.y, tx * 0.4 + f.x * 0.6, ty * 0.4 + f.y * 0.6);
+        gradInner.addColorStop(0, `rgba(255, 255, 255, ${f.vida})`);
+        gradInner.addColorStop(1, `rgba(${f.colorRGB}, 0)`);
+        ctx.strokeStyle = gradInner;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(tx * 0.4 + f.x * 0.6, ty * 0.4 + f.y * 0.6);
+        ctx.stroke();
+
+        dibujarDestelloEstrella(f.x, f.y, 13, f.colorHex, f.vida);
+        ctx.restore();
+      }
+
+      // Actualizar rotación
+      if (!isDragging) {
+        if (autoRotate) {
+          rotY += 0.003;
+        } else {
+          rotY += velY;
+          rotX += velX;
+          velY *= 0.94;
+          velX *= 0.94;
+        }
+      }
+
+      const radio = Math.min(w, h) * 0.42;
+      const pcx = cx + offsetX;
+      const pcy = cy + offsetY;
+
+      // 2. Agujero negro diagonal rojo (calidad 4K)
+      if (factorGalaxia < 0.98) {
+        dibujarAgujeroNegroDiagonalRojo(pcx, pcy, radio, zoom, factorGalaxia);
+      }
+
+      // 2b. Humo espacial MÁS DENSO Y ESPARCIDO envolviendo la esfera y extendiéndose hacia afuera
+      if (factorGalaxia < 0.92) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const opHumo = 1 - factorGalaxia;
+        for (const h of humoEspacial) {
+          h.angulo += h.vel;
+          const distAct = radio * h.dist * zoom;
+          const hx = pcx + Math.cos(h.angulo) * distAct;
+          const hy = pcy + Math.sin(h.angulo) * distAct * 0.85;
+          const rn = h.radioNube * zoom * (0.9 + Math.sin(tiempo + h.fase) * 0.14);
+          const alphaH = (h.alphaBase + Math.sin(tiempo * 1.4 + h.fase) * 0.03) * opHumo;
+
+          const gradH = ctx.createRadialGradient(hx, hy, 4, hx, hy, rn);
+          gradH.addColorStop(0, `rgba(195, 12, 44, ${alphaH})`);
+          gradH.addColorStop(0.55, `rgba(95, 0, 22, ${alphaH * 0.55})`);
+          gradH.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = gradH;
+          ctx.beginPath();
+          ctx.arc(hx, hy, rn, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 2c. Órbita fina extra alrededor de la esfera
+      ctx.save();
+      ctx.globalAlpha = 0.28 * (1 - factorGalaxia * 0.5);
+      ctx.strokeStyle = '#ff8fa3';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(pcx, pcy, radio * 1.38 * zoom, radio * 0.48 * zoom, Math.sin(tiempo * 0.12) * 0.1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2d. Rayitos chispeando alrededor de la esfera
+      dibujarRayitosEsfera(pcx, pcy, radio, zoom, factorGalaxia);
+
+      // 3. Ordenar bolitas 3D (esfera y órbita), galaxia interna y mensajes de atrás hacia adelante
+      const elementos = [];
+
+      if (factorGalaxia < 0.96) {
+        for (const b of bolitasEsfera) {
+          const r = rotar3D(b.x, b.y, b.z);
+          const pr = proyectar(r, radio);
+          elementos.push({ tipo: 'bolita', ...pr, color: b.color, size: b.size, esDestello: b.esDestello });
+        }
+        for (const b of bolitasOrbita) {
+          const r = rotar3D(b.x, b.y, b.z);
+          const pr = proyectar(r, radio);
+          elementos.push({ tipo: 'bolita', ...pr, color: b.color, size: b.size, esDestello: b.esDestello });
+        }
+      }
+
+      if (factorGalaxia > 0.05) {
+        for (const g of galaxiaInterna) {
+          const r = rotar3D(g.x, g.y, g.z);
+          const pr = proyectar(r, radio);
+          elementos.push({ tipo: 'galaxia', ...pr, color: g.color, size: g.size });
+        }
+      }
+
+      for (const t of orbitasTexto) {
+        const r = rotar3D(t.x, t.y, t.z);
+        const pr = proyectar(r, radio);
+        elementos.push({ tipo: 'texto', ...pr, texto: t.texto });
+      }
+
+      elementos.sort((a, b) => b.z - a.z);
+
+      // 4. Dibujar bolitas, galaxia interior y mensajes orbitales
+      for (const el of elementos) {
+        const alpha = Math.max(0.2, Math.min(1, (1 - (el.z + 2.1) / 4.2) * 1.25 + 0.1));
+
+        if (el.tipo === 'bolita') {
+          const opBolita = (1 - factorGalaxia) * alpha * 0.92;
+          if (el.esDestello) {
+            dibujarDestelloEstrella(el.x, el.y, el.size * Math.min(el.scale, 1.8) * 3.1, el.color, opBolita);
+          } else {
+            ctx.beginPath();
+            ctx.arc(el.x, el.y, Math.max(0.8, el.size * Math.min(el.scale, 1.7)), 0, Math.PI * 2);
+            ctx.fillStyle = el.color;
+            ctx.globalAlpha = opBolita;
+            ctx.shadowColor = '#ff002b';
+            ctx.shadowBlur = 8;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        } else if (el.tipo === 'galaxia') {
+          ctx.beginPath();
+          ctx.arc(el.x, el.y, Math.max(0.7, el.size * Math.min(el.scale, 1.8)), 0, Math.PI * 2);
+          ctx.fillStyle = el.color;
+          ctx.globalAlpha = factorGalaxia * 0.85 * alpha;
+          ctx.shadowColor = el.color;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        } else if (el.tipo === 'texto') {
+          const fontSize = Math.max(10, Math.round(16 * Math.min(el.scale, 1.45)));
+          ctx.font = `600 ${fontSize}px 'Segoe UI', system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.globalAlpha = Math.max(0.22, alpha);
+          ctx.fillStyle = el.z < 0 ? '#fff0f3' : '#ff8fa3';
+          ctx.shadowColor = '#ff002b';
+          ctx.shadowBlur = el.z < 0 ? 18 : 5;
+          ctx.fillText(el.texto, el.x, el.y);
+          ctx.shadowBlur = 0;
+        }
+      }
+
+      // 5. Destellos y corazones que salen al tocar la pantalla
+      for (let i = destellosToque.length - 1; i >= 0; i--) {
+        const d = destellosToque[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        d.vida -= 0.025;
+        if (d.vida <= 0) {
+          destellosToque.splice(i, 1);
+          continue;
+        }
+        dibujarDestelloEstrella(d.x, d.y, d.size, d.color, d.vida);
+      }
+
+      for (let i = corazonesToque.length - 1; i >= 0; i--) {
+        const c = corazonesToque[i];
+        c.x += c.vx;
+        c.y += c.vy;
+        c.vida -= 0.018;
+        if (c.vida <= 0) {
+          corazonesToque.splice(i, 1);
+          continue;
+        }
+        dibujarCorazon(c.x, c.y, c.size, c.color, c.vida);
+      }
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(dibujar);
+    }
+
+    // Iniciar todo al tocar el botón rompiendo la pantalla negra como vidrio
+    btnTocar.addEventListener('click', (e) => {
+      if (iniciado) return;
+      iniciado = true;
+      const rect = btnTocar.getBoundingClientRect();
+      const ox = e.clientX || (rect.left + rect.width / 2);
+      const oy = e.clientY || (rect.top + rect.height / 2);
+
+      introInicio.classList.add('oculto');
+      dibujar();
+      efectoVidrioRoto(ox, oy);
+      setTimeout(lanzarEstrellaFugaz, 500);
+      setInterval(lanzarEstrellaFugaz, 1600);
+    });
+  </script>
+</body>
+</html>
